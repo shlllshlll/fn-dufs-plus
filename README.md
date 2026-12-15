@@ -218,9 +218,46 @@ python3 tools/bump.py --check   # 只比对 manifest 与规则算出的版本，
 
 流程：`tools/bump.py --sync` 推进版本 → `tools/fetch-dufs.sh` 按 `versions.json`
 取 dufs 并校验 SHA-256 → 检查 `package/app/server/` 里只有 `.py` / `.html`
-（防止误引入二进制）→ 语法检查 → 交给 `fn-fpk-builder-skill` 在隔离 staging 里打包与审计。
+（防止误引入二进制）→ 语法检查 → `tools/package.py` 隔离 staging、合并架构 overlay、
+改写 manifest、调 fnpack、解包复核。
+
+打包器是本仓库自带的（[`tools/package.py`](tools/package.py)），**不依赖外部 skill 仓库**，
+所以 clone 下来只要有 fnpack 就能构建。它能找到 fnpack 的顺序是：
+
+```bash
+./build.sh --fnpack /path/to/fnpack     # 显式指定
+FNPACK_BIN=/path/to/fnpack ./build.sh   # 环境变量
+fnpack                                  # PATH 里
+~/.cache/fn-fpk-builder-skill/...       # 装过 fn-fpk-builder-skill 时的本地缓存
+```
 
 产物在 `dist/dufsplus-<版本>-fnos-{amd64,arm64}.fpk` 及各自 `.sha256`。
+
+### 打包时的自检
+
+`tools/package.py` 每个包都会验一遍，任一项不过就失败：
+
+- 外层结构齐全（manifest / app.tgz / cmd 九个脚本 / config / wizard / 图标）；
+- `manifest.checksum` 等于 `app.tgz` 的 MD5（fnpack 自己算的，我们只核对）；
+- `manifest.platform` 与目标架构一致（`amd64→x86`、`arm64→arm`）；
+- 包内每个 ELF 的 `e_machine` 与目标架构一致，且拒绝 Mach-O / PE；
+- 不存在 `.DS_Store`、绝对路径、`..`、越界符号链接、`.fpk`/`.pem`/密钥文件。
+
+## CI
+
+[`.github/workflows/fpk.yml`](.github/workflows/fpk.yml)：
+
+| 触发 | 行为 |
+| --- | --- |
+| push 到 `main` / 任意 PR | 版本一致性检查 → 装 fnpack（钉 1.2.3 + 校验 SHA-256）→ 双架构构建 → 自检 → 上传 artifacts |
+| push `v*` 标签 | 上面全部 + 用 `gh release create` 发布 Release（附两个 `.fpk` 与 `.sha256`） |
+| 手动 `workflow_dispatch` | 同上，不发布 |
+
+两个刻意的设计：
+
+- CI 跑 `./build.sh --no-bump`，**不在流水线里改版本号**；版本必须在本地推进好后提交，
+  否则 `tools/bump.py --check` 会让它失败。
+- 打标签时校验 `v1.3.0` 与 `package/manifest` 的 `version` 完全一致，防止发错版本。
 
 ## 供应链
 
@@ -263,7 +300,8 @@ fn-dufs-plus/
 │   ├── config/           privilege、resource
 │   ├── wizard/           install / config / uninstall
 │   └── manifest
-├── tools/                取 dufs 二进制 / 生成图标
+├── tools/                package.py（打包）/ bump.py（版本）/ fetch-dufs.sh / 图标
+├── .github/workflows/    fpk.yml（构建与发布）
 ├── overlay-amd64/        app/bin/dufs（x86_64，唯一原生二进制）
 ├── overlay-arm64/        app/bin/dufs（aarch64）
 ├── build.sh

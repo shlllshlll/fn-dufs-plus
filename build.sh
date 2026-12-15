@@ -1,38 +1,56 @@
 #!/usr/bin/env bash
-# 一键构建：推进版本 → 取 dufs 二进制 → 校验 → 交给 fn-fpk-builder-skill 打包并审计。
+# 一键构建：推进版本 → 取 dufs 二进制 → 校验 → 隔离 staging 打包 → 解包复核。
 #
 # 版本规则（详见 README）：fpk = <app.major>.<app.minor>.<patch>
 #   - dufs 版本变了，patch 自动 +1
-#   - 我们自己的逻辑变了，用 ./tools/bump.py --app minor|major 推进前两位
+#   - 我们自己的逻辑变了，用 ./build.sh --app minor|major 推进前两位
 #
 # 用法：
-#   ./build.sh                     # 正常构建（自动跟随 dufs 版本）
-#   ./build.sh --no-bump           # 不碰版本号，按 manifest 现值打包
-#   ./build.sh --app minor         # 先推进逻辑小版本再构建
+#   ./build.sh                    # 正常构建（自动跟随 dufs 版本）
+#   ./build.sh --no-bump          # 不碰版本号（CI 用，避免在流水线里改文件）
+#   ./build.sh --app minor        # 先推进逻辑小版本再构建
+#   ./build.sh --fnpack /path     # 指定 fnpack（CI 用环境变量 FNPACK_BIN）
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SKILL_DIR="${SKILL_DIR:-$HOME/.dsh/skills/fn-fpk-builder-skill}"
-FPK_PY="${SKILL_DIR}/scripts/fpk.py"
 DIST="${ROOT}/dist"
 
 APP_BUMP=""
 DO_BUMP=1
+FNPACK_ARG=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --no-bump) DO_BUMP=0; shift ;;
     --app) APP_BUMP="${2:-}"; shift 2 ;;
+    --fnpack) FNPACK_ARG="${2:-}"; shift 2 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "未知参数：$1" >&2; exit 2 ;;
   esac
 done
 
-if [[ ! -f "$FPK_PY" ]]; then
-  echo "找不到 fpk.py：$FPK_PY" >&2
-  echo "请先安装 fn-fpk-builder-skill，或用 SKILL_DIR 指定其目录。" >&2
+# ---- fnpack 解析：显式参数 > FNPACK_BIN > PATH > 本机 skill 缓存 ----
+resolve_fnpack() {
+  if [[ -n "$FNPACK_ARG" ]]; then echo "$FNPACK_ARG"; return; fi
+  if [[ -n "${FNPACK_BIN:-}" ]]; then echo "$FNPACK_BIN"; return; fi
+  if command -v fnpack >/dev/null 2>&1; then command -v fnpack; return; fi
+  local cached
+  cached="$(ls -1 "${HOME}/.cache/fn-fpk-builder-skill/fnpack/1.2.3"/*/fnpack 2>/dev/null | head -n 1 || true)"
+  if [[ -n "$cached" ]]; then echo "$cached"; return; fi
+  return 1
+}
+
+FNPACK="$(resolve_fnpack || true)"
+if [[ -z "$FNPACK" || ! -x "$FNPACK" ]]; then
+  cat >&2 <<'MSG'
+找不到可用的 fnpack（1.2.3）。三种任选：
+  1) 装 fn-fpk-builder-skill 后跑 python3 <skill>/scripts/fpk.py toolchain --install
+  2) 下载官方二进制后用 --fnpack 指定
+  3) 设置环境变量 FNPACK_BIN
+MSG
   exit 2
 fi
 
-echo "==> 1/4 版本推进"
+echo "==> 1/4 版本推进（fnpack: ${FNPACK}）"
 if [[ "$DO_BUMP" == "1" ]]; then
   if [[ -n "$APP_BUMP" ]]; then
     python3 "${ROOT}/tools/bump.py" --app "$APP_BUMP"
@@ -63,13 +81,8 @@ for f in "${ROOT}"/package/app/server/*.py; do
 done
 echo "    全部 Python 文件语法检查通过"
 
-echo "==> 4/4 打包并审计（fnpack 1.2.3，隔离 staging）"
-python3 "$FPK_PY" build \
-  --project "${ROOT}/package" \
-  --out "${DIST}" \
-  --arch both \
-  --overlay-amd64 "${ROOT}/overlay-amd64" \
-  --overlay-arm64 "${ROOT}/overlay-arm64"
+echo "==> 4/4 打包并审计（隔离 staging）"
+python3 "${ROOT}/tools/package.py" --fnpack "$FNPACK" --out "$DIST" --arch both
 
 echo
 echo "==> 产物"

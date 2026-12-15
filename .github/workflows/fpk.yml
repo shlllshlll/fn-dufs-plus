@@ -1,0 +1,87 @@
+name: fpk
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fpk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FNPACK_VERSION: "1.2.3"
+  # 官方 linux-amd64 1.2.3 的 SHA-256；校验失败就中止，绝不用实测值替换
+  FNPACK_LINUX_AMD64_SHA256: "54b97fa7b70968c4d05c79840f5daeff508957d0bb2062fdb0376d00d9615c93"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 版本一致性检查
+        run: |
+          set -euo pipefail
+          python3 tools/bump.py --show
+          python3 tools/bump.py --check
+
+      - name: 标签与 manifest 版本一致
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          manifest_version="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*([^[:space:]]+).*/\1/p' package/manifest)"
+          echo "tag=${tag} manifest=${manifest_version}"
+          test "${tag}" = "${manifest_version}" || {
+            echo "::error::标签 ${tag} 与 manifest 版本 ${manifest_version} 不一致"; exit 1; }
+
+      - name: 安装 fnpack（钉版本 + 校验哈希）
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 \
+            -o "${RUNNER_TEMP}/fnpack" \
+            "https://static2.fnnas.com/fnpack/fnpack-${FNPACK_VERSION}-linux-amd64"
+          echo "${FNPACK_LINUX_AMD64_SHA256}  ${RUNNER_TEMP}/fnpack" | sha256sum --check
+          chmod 755 "${RUNNER_TEMP}/fnpack"
+
+      - name: 构建（双架构）
+        run: |
+          set -euo pipefail
+          FNPACK_BIN="${RUNNER_TEMP}/fnpack" ./build.sh --no-bump
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: fpk
+          path: |
+            dist/*.fpk
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*.fpk dist/*.sha256)
+          test "${#files[@]}" -ge 4
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${files[@]}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "${files[@]}" \
+              --title "${GITHUB_REF_NAME}" --generate-notes
+          fi
