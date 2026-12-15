@@ -1,0 +1,17 @@
+#!/bin/bash
+# 升级前：备份现有配置，方便用户回滚到旧版本时对得上。
+set -u
+
+CFG="${TRIM_PKGETC:-}/config.json"
+VAR="${TRIM_PKGVAR:-}"
+LOG="$VAR/dufsplus.log"
+
+mkdir -p "$VAR" 2>/dev/null
+
+if [ -r "$CFG" ]; then
+  STAMP="$(date '+%Y%m%d%H%M%S')"
+  cp -f "$CFG" "$VAR/config.json.bak-$STAMP" 2>/dev/null \
+    && echo "$(date '+%Y-%m-%d %H:%M:%S') - upgrade_init backed up config to config.json.bak-$STAMP" >>"$LOG"
+fi
+
+exit 0

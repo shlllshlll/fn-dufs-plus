@@ -1,0 +1,42 @@
+#!/bin/bash
+# 配置向导提交后执行：把向导值写进 config.json，并让运行中的实例重新加载。
+set -u
+
+PY_BIN="$(command -v python3 2>/dev/null || echo /usr/bin/python3)"
+ENTRY="${TRIM_APPDEST:-}/server/main.py"
+VAR="${TRIM_PKGVAR:-}"
+LOG="$VAR/dufsplus.log"
+PID_FILE="$VAR/dufsplus.pid"
+
+mkdir -p "$VAR" 2>/dev/null
+
+[ -f "$ENTRY" ] && [ -s "${TRIM_PKGETC:-}/config.json" ] || exit 0
+
+ROOT="${wizard_root_path:-}"
+MODE="${wizard_mode:-}"
+
+args=(--migrate)
+# 空值代表"用户没改这项"，不要用空串覆盖已有配置。
+[ -n "$ROOT" ] && args+=(--root "$ROOT")
+[ -n "$MODE" ] && args+=(--mode "$MODE")
+
+if ! "$PY_BIN" "$ENTRY" "${args[@]}" >>"$LOG" 2>&1; then
+  echo "配置未生效：写回配置文件失败，详情见 $LOG。" >"${TRIM_TEMP_LOGFILE:-/dev/null}"
+  exit 1
+fi
+
+# 授权目录变化时，fnOS 会调这个脚本。把最新值落盘，运行中的进程收到 SIGHUP 后
+# 会重读它来重建目录浏览器（环境变量在进程里已经固定，改不了了）。
+if [ -n "${TRIM_DATA_ACCESSIBLE_PATHS:-}" ]; then
+  printf '%s\n' "$TRIM_DATA_ACCESSIBLE_PATHS" >"$VAR/accessible.paths" 2>/dev/null
+fi
+
+if [ -r "$PID_FILE" ]; then
+  pid="$(head -n 1 "$PID_FILE" | tr -d '[:space:]')"
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    kill -HUP "$pid" 2>/dev/null
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - config_callback reloaded pid=$pid (root=${ROOT:-unchanged} mode=${MODE:-unchanged})" >>"$LOG"
+  fi
+fi
+
+exit 0

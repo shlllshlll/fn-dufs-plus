@@ -1,0 +1,27 @@
+#!/bin/bash
+# 安装文件落地【前】执行。
+#
+# 重要：这个阶段 target/ 还是空的，绝对不能检查包内文件（main.py、bin/dufs 都还不存在）。
+# 这里只做"环境"检查——系统 python3 在不在、版本够不够。文件级检查全部放到
+# install_callback（文件落地之后）去做。
+set -u
+
+PY_BIN="$(command -v python3 2>/dev/null || echo /usr/bin/python3)"
+
+fail() {
+  echo "$*" >"${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null
+  exit 1
+}
+
+[ -n "${TRIM_APPDEST:-}" ] || fail "安装失败：缺少应用目录（TRIM_APPDEST）。"
+
+# 本应用刻意不声明 install_dep_apps，直接依赖飞牛自带的 python3。
+# 缺了就在安装阶段报，而不是等用户点开应用才发现。
+[ -x "$PY_BIN" ] \
+  || fail "安装失败：系统里找不到 python3。本应用依赖飞牛自带的 python3，请确认系统环境未被修改。"
+
+if ! "$PY_BIN" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' 2>/dev/null; then
+  fail "安装失败：python3 版本过低（需要 3.8 及以上）。当前：$("$PY_BIN" --version 2>&1)。"
+fi
+
+exit 0

@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DUFS Plus 设置</title>
+<style>
+:root{
+  --bg:#f5f7fb; --card:#ffffff; --line:#e6ebf2; --text:#1f2937; --muted:#6b7280;
+  --accent:#2563eb; --accent-weak:#e8f0fe; --ok:#0f9d58; --warn:#b45309; --err:#dc2626;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#11161f; --card:#181f2a; --line:#26303d; --text:#e5e9f0; --muted:#93a1b3;
+        --accent:#4f8cff; --accent-weak:#1c2b45;}
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background:var(--bg); color:var(--text); padding-bottom:88px;
+  display:flex; flex-direction:column; min-height:100vh;
+}
+.top, .tabs, .warnings, main, .savebar{flex:none}
+.top{
+  display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  padding:18px 22px; background:var(--card); border-bottom:1px solid var(--line);
+  position:sticky; top:0; z-index:20;
+}
+.brand{display:flex; align-items:center; gap:12px}
+.logo{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  background:linear-gradient(140deg,#2563eb,#1e40af); color:#fff; font-weight:700; font-size:19px;
+}
+h1{font-size:17px;margin:0;font-weight:600}
+.sub{font-size:12.5px;color:var(--muted)}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
+  font-size:12.5px;font-weight:600;background:#eef1f6;color:#4b5563;
+}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.on{background:#e7f6ee;color:var(--ok)}
+.pill.off{background:#eef1f6;color:#6b7280}
+@media (prefers-color-scheme: dark){
+  .pill{background:#232c39;color:#9aa7b8}
+  .pill.on{background:#12301f;color:#4ade80}
+}
+.btn{
+  border:1px solid var(--line); background:var(--card); color:var(--text);
+  padding:7px 14px; border-radius:9px; font-size:13.5px; cursor:pointer; font-weight:500;
+  transition:.15s; white-space:nowrap;
+}
+.btn:hover{border-color:var(--accent); color:var(--accent)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.5; cursor:not-allowed}
+.btn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+.btn.primary:hover{filter:brightness(1.06); color:#fff}
+.btn.small{padding:5px 10px; font-size:12.5px}
+.warnings{margin:16px 22px 0}
+.warn{
+  background:#fff7ed; border:1px solid #fed7aa; color:#92400e;
+  padding:9px 13px; border-radius:10px; font-size:13px; margin-bottom:8px;
+}
+@media (prefers-color-scheme: dark){
+  .warn{background:#2a2113; border-color:#4a3a1c; color:#f0c987}
+}
+main{max-width:940px; margin:16px auto 0; padding:0 22px; display:grid; gap:16px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:20px 22px}
+.card h2{font-size:14.5px; margin:0 0 4px; font-weight:600}
+.card .hint{font-size:12.5px; color:var(--muted); margin:0 0 14px; line-height:1.6}
+.row{display:flex; gap:10px; align-items:center}
+.row input{flex:1}
+input[type=text],input[type=password],textarea{
+  width:100%; padding:8px 11px; border:1px solid var(--line); border-radius:9px;
+  background:var(--bg); color:var(--text); font-size:13.5px; font-family:inherit;
+}
+input:focus,textarea:focus{outline:none; border-color:var(--accent); background:var(--card)}
+textarea{resize:vertical; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px}
+.field{display:flex; flex-direction:column; gap:5px; margin-top:12px}
+.field>span{font-size:12.5px; color:var(--muted)}
+.seg{display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; margin:6px 0 2px}
+.seg label{position:relative; cursor:pointer}
+.seg input{position:absolute; opacity:0; pointer-events:none}
+.seg span{display:block; padding:7px 16px; font-size:13.5px; color:var(--muted)}
+.seg input:checked+span{background:var(--accent-weak); color:var(--accent); font-weight:600}
+.seg.small span{padding:5px 12px; font-size:12.5px}
+.toggles{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px 18px; margin-top:14px}
+.check{display:flex; align-items:center; gap:8px; font-size:13.5px; cursor:pointer}
+.check input{accent-color:var(--accent); width:15px; height:15px}
+.kv{font-size:12.5px; color:var(--muted); margin-top:10px; line-height:1.7}
+pre{
+  background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px 14px;
+  font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; overflow:auto; max-height:280px;
+  white-space:pre-wrap; word-break:break-all; margin:10px 0; color:var(--muted);
+}
+details summary{cursor:pointer; font-size:12.5px; color:var(--muted); margin-top:12px}
+.savebar{
+  position:fixed; left:0; right:0; bottom:0; z-index:30;
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:13px 22px; background:var(--card); border-top:1px solid var(--line);
+}
+#savehint{font-size:12.5px; color:var(--muted)}
+.modal{position:fixed; inset:0; z-index:50; background:rgba(15,23,42,.45); display:grid; place-items:center; padding:20px}
+.modal.hidden{display:none}
+.sheet{background:var(--card); border-radius:16px; width:min(620px,100%); max-height:80vh; display:flex; flex-direction:column; overflow:hidden}
+.sheet header{padding:16px 20px; border-bottom:1px solid var(--line); font-weight:600; font-size:14.5px}
+.sheet .body{overflow:auto; padding:8px 10px; flex:1}
+.sheet footer{padding:12px 20px; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:10px; align-items:center}
+.entry{
+  display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:8px; cursor:pointer; font-size:13.5px;
+}
+.entry:hover{background:var(--bg)}
+.entry .ico{width:16px; text-align:center; color:var(--muted)}
+.entry .meta{margin-left:auto; font-size:11.5px; color:var(--muted)}
+.crumb{font:12px ui-monospace,Menlo,monospace; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.toast{
+  position:fixed; left:50%; transform:translateX(-50%); bottom:96px; z-index:60;
+  background:#111827; color:#fff; padding:10px 18px; border-radius:10px; font-size:13.5px;
+  box-shadow:0 8px 24px rgba(0,0,0,.2); max-width:80vw;
+}
+.toast.hidden{display:none}
+.toast.err{background:#b91c1c}
+/* 顶部视图切换 */
+.tabs{display:flex; gap:6px; padding:8px 22px 0; background:var(--card); border-bottom:1px solid var(--line)}
+.tab{border:1px solid transparent; border-bottom:none; background:transparent; color:var(--muted);
+     padding:8px 16px; border-radius:10px 10px 0 0; font-size:13.5px; font-weight:500; cursor:pointer}
+.tab:hover{color:var(--accent)}
+.tab.active{background:var(--bg); border-color:var(--line); color:var(--accent); font-weight:600; margin-bottom:-1px}
+/* 文件视图：铺满标签栏以下的剩余空间 */
+.filesview{flex:1 1 auto; min-height:0; background:var(--bg); display:flex; flex-direction:column}
+.filesview.hidden{display:none}
+.filesview .bar{display:flex; align-items:center; gap:8px; padding:6px 14px; border-bottom:1px solid var(--line); background:var(--card); font-size:12.5px; color:var(--muted)}
+.filesview iframe{flex:1; width:100%; border:0; background:#fff}
+body.files-mode{padding-bottom:0}
+body.files-mode .warnings,body.files-mode main,body.files-mode .savebar{display:none}
+@media (max-width:640px){
+  .top{padding:14px 16px}
+  main{padding:0 14px}
+  .warnings{margin:12px 14px 0}
+  .savebar{padding:11px 16px}
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">
+    <div class="logo">D</div>
+    <div>
+      <h1>DUFS Plus</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+  </div>
+  <div class="actions">
+    <span id="pill" class="pill off">未知</span>
+    <button class="btn" id="openfiles" type="button">新标签页打开</button>
+    <button class="btn" id="btn-start">启动</button>
+    <button class="btn" id="btn-stop">停止</button>
+    <button class="btn" id="btn-restart">重启</button>
+  </div>
+</div>
+
+<div class="tabs" role="tablist">
+  <button class="tab" id="tab-files" data-view="files" type="button" role="tab">文件</button>
+  <button class="tab" id="tab-settings" data-view="settings" type="button" role="tab">设置</button>
+</div>
+
+<div class="warnings" id="warnings"></div>
+
+<main id="view-settings">
+  <section class="card">
+    <h2>服务目录</h2>
+    <p class="hint">dufs 把这个目录当作网站根目录。目录必须先在飞牛「应用设置 → 授权目录」里授权给本应用，
+      否则运行应用的专用用户读不到它，界面会明确报错而不是显示空目录。</p>
+    <div class="row">
+      <input type="text" id="root" placeholder="点右侧「浏览…」在已授权目录里选择" spellcheck="false">
+      <button class="btn" id="btn-browse">浏览…</button>
+    </div>
+    <div class="kv" id="rootinfo"></div>
+  </section>
+
+  <section class="card">
+    <h2>权限</h2>
+    <p class="hint">只读只允许浏览和下载；可写额外开启上传与删除。改完保存即生效。</p>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="readonly"><span>只读</span></label>
+      <label><input type="radio" name="mode" value="write"><span>可写</span></label>
+    </div>
+    <div class="toggles">
+      <label class="check"><input type="checkbox" id="allow_search">允许搜索</label>
+      <label class="check"><input type="checkbox" id="allow_archive">允许打包下载</label>
+      <label class="check"><input type="checkbox" id="allow_hash">允许取哈希</label>
+      <label class="check"><input type="checkbox" id="allow_symlink">允许符号链接（越出根目录）</label>
+      <label class="check"><input type="checkbox" id="enable_cors">开启 CORS</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>渲染方式</h2>
+    <p class="hint">render-try-index 是本应用默认行为：目录里有 index.html 就直接渲染，
+      没有 index.html 就回退成文件列表。适合给静态站点当宿主。</p>
+    <div class="seg">
+      <label><input type="radio" name="render" value="try_index"><span>尝试 index.html</span></label>
+      <label><input type="radio" name="render" value="index"><span>仅 index.html</span></label>
+      <label><input type="radio" name="render" value="spa"><span>SPA</span></label>
+    </div>
+    <label class="field"><span>隐藏规则（逗号分隔的 glob，只匹配文件名）</span>
+      <input type="text" id="hidden" spellcheck="false" placeholder=".DS_Store,.git,@eaDir">
+    </label>
+  </section>
+
+  <section class="card">
+    <h2>鉴权</h2>
+    <p class="hint">默认关闭：访问者只要有 NAS 登录态就能看。开启后 dufs 会再要求一组账号口令，
+      适合把目录分享给没有 NAS 账号的人，或另开端口直连时使用。</p>
+    <label class="check"><input type="checkbox" id="auth_enabled">启用 dufs 账号</label>
+    <div id="authbox">
+      <label class="field"><span>用户名</span><input type="text" id="auth_user" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>口令</span><input type="password" id="auth_password" autocomplete="new-password"></label>
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="auth_readonly">该账号只读</label>
+      <label class="field"><span>高级：自定义规则（每行一条，填写后忽略上面的账号）</span>
+        <textarea id="auth_rules" rows="3" spellcheck="false" placeholder="admin:pass@/:rw&#10;guest:pass@/"></textarea>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>日志</h2>
+    <div class="seg small" id="logtabs">
+      <label><input type="radio" name="logkind" value="access" checked><span>访问</span></label>
+      <label><input type="radio" name="logkind" value="err"><span>错误</span></label>
+    </div>
+    <pre id="logbox">点击「刷新」加载日志</pre>
+    <button class="btn small" id="btn-refresh-log">刷新</button>
+  </section>
+
+  <details>
+    <summary>实际启动参数（口令已隐去）</summary>
+    <pre id="argv">—</pre>
+  </details>
+</main>
+
+<div class="filesview hidden" id="view-files">
+  <div class="bar">
+    <span id="files-hint">同一会话内嵌浏览；需要完整浏览器能力时用右上角「新标签页打开」。</span>
+    <span style="margin-left:auto"></span>
+    <button class="btn small" id="files-reload" type="button">刷新</button>
+  </div>
+  <iframe id="files-frame" title="文件浏览"></iframe>
+</div>
+
+<div class="savebar" id="savebar">
+  <div id="savehint">改动后点右侧保存，会自动重启 dufs。</div>
+  <button class="btn primary" id="btn-save">保存并应用</button>
+</div>
+
+<div class="modal hidden" id="modal">
+  <div class="sheet">
+    <header>选择服务目录</header>
+    <div class="body" id="browse-body"></div>
+    <footer>
+      <span class="crumb" id="browse-path">—</span>
+      <span>
+        <button class="btn small" id="btn-browse-cancel">取消</button>
+        <button class="btn small primary" id="btn-browse-ok">用这个目录</button>
+      </span>
+    </footer>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // 页面可能挂在 /app/dufsplus 或 /app/dufsplus/ 下，统一算出一个不含尾斜杠的前缀。
+  var BASE = (function () {
+    var p = location.pathname;
+    if (p.endsWith("/index.html")) p = p.slice(0, -"/index.html".length);
+    p = p.replace(/\/+$/, "");
+    return p || "/app/dufsplus";
+  })();
+
+  var state = null;
+  var dirty = false;
+  var browsePath = "";
+  var filesURL = BASE + "/files/";
+  var currentView = "settings";
+  var viewDecided = false;
+
+  function $(id) { return document.getElementById(id); }
+  function checked(name) {
+    var el = document.querySelector('input[name="' + name + '"]:checked');
+    return el ? el.value : null;
+  }
+  function setChecked(name, value) {
+    var els = document.querySelectorAll('input[name="' + name + '"]');
+    for (var i = 0; i < els.length; i++) els[i].checked = (els[i].value === value);
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+    return fetch(BASE + "/api" + path, opts).then(function (res) {
+      return res.json().catch(function () {
+        return { ok: false, error: "服务返回了非 JSON 响应（HTTP " + res.status + "）" };
+      });
+    }).catch(function (e) {
+      return { ok: false, error: "请求失败：" + e.message };
+    });
+  }
+  function toast(msg, isErr) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.className = "toast" + (isErr ? " err" : "");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.className = "toast hidden"; }, isErr ? 6000 : 3000);
+  }
+  function markDirty() {
+    dirty = true;
+    $("savehint").textContent = "有未保存的改动。";
+  }
+
+  // --------------------------------------------------------- 渲染状态
+  function render() {
+    if (!state) return;
+    var d = state.dufs || {};
+    var app = state.app || {};
+    var cfg = state.config || {};
+    var id = state.identity || {};
+
+    var pill = $("pill");
+    if (d.running) {
+      pill.className = "pill on";
+      pill.textContent = "运行中";
+    } else {
+      pill.className = "pill off";
+      pill.textContent = "已停止";
+    }
+    $("sub").textContent = [
+      app.dufs_version || "dufs",
+      "v" + (app.version || "?"),
+      d.running && d.uptime_sec ? "已运行 " + fmtDur(d.uptime_sec) : ""
+    ].filter(Boolean).join(" · ");
+
+    filesURL = app.files_url || (BASE + "/files/");
+
+    var box = $("warnings");
+    box.innerHTML = "";
+    (state.warnings || []).forEach(function (w) {
+      var div = document.createElement("div");
+      div.className = "warn";
+      div.textContent = w;
+      box.appendChild(div);
+    });
+
+    if (!dirty) {
+      $("root").value = cfg.root_path || "";
+      setChecked("mode", cfg.mode || "readonly");
+      setChecked("render", cfg.render || "try_index");
+      $("hidden").value = cfg.hidden || "";
+      $("allow_search").checked = !!cfg.allow_search;
+      $("allow_archive").checked = !!cfg.allow_archive;
+      $("allow_hash").checked = !!cfg.allow_hash;
+      $("allow_symlink").checked = !!cfg.allow_symlink;
+      $("enable_cors").checked = !!cfg.enable_cors;
+      $("auth_enabled").checked = !!cfg.auth_enabled;
+      $("auth_user").value = cfg.auth_user || "";
+      $("auth_password").value = cfg.auth_password || "";
+      $("auth_readonly").checked = !!cfg.auth_readonly;
+      $("auth_rules").value = cfg.auth_rules || "";
+    }
+    syncAuthBox();
+
+    var argv = $("argv");
+    argv.textContent = (d.argv && d.argv.length) ? d.argv.join(" ") : "（尚未生成，先保存一次配置）";
+
+    var who = id.username ? (id.username + (id.is_admin ? "（管理员）" : "（普通用户）")) : "本机直连";
+    $("rootinfo").textContent = "网关路径 " + (app.prefix || BASE) +
+      " · 文件服务进程 " + (d.running ? "PID " + d.pid : "未运行") +
+      " · 当前身份 " + who;
+
+    var canWrite = !!id.is_admin;
+    $("btn-save").disabled = !canWrite;
+    $("btn-start").disabled = !canWrite;
+    $("btn-stop").disabled = !canWrite;
+    $("btn-restart").disabled = !canWrite;
+    if (!canWrite) {
+      $("savehint").textContent = "当前账号不是管理员，只能查看配置。";
+    }
+  }
+
+  // --------------------------------------------------------- 视图切换
+  function switchView(view, force) {
+    if (view === currentView && !force) return;
+    currentView = view;
+    document.body.classList.toggle("files-mode", view === "files");
+    $("view-files").classList.toggle("hidden", view !== "files");
+    $("view-settings").style.display = view === "settings" ? "" : "none";
+    $("tab-files").classList.toggle("active", view === "files");
+    $("tab-settings").classList.toggle("active", view === "settings");
+    if (view === "files") loadFrame();
+  }
+
+  // 默认停在哪个视图：没配目录时先去设置，配好了直接看文件。
+  function decideInitialView() {
+    if (viewDecided) return;
+    viewDecided = true;
+    var cfg = (state && state.config) || {};
+    switchView(cfg.root_path ? "files" : "settings", true);
+  }
+
+  function loadFrame() {
+    var cfg = (state && state.config) || {};
+    var frame = $("files-frame");
+    if (!cfg.root_path) {
+      // 没配目录就不白等一次 503，直接指向设置页
+      frame.removeAttribute("src");
+      $("files-hint").textContent = "还没选择服务目录，请先到「设置」里选一个，再回来看文件。";
+      return;
+    }
+    var src = filesURL + "?ts=" + Date.now();
+    if (frame.getAttribute("src") === src) return;
+    frame.setAttribute("src", src);
+    $("files-hint").textContent = "同一会话内嵌浏览；需要完整浏览器能力时用右上角「新标签页打开」。";
+  }
+
+  function fmtDur(sec) {
+    if (sec < 60) return sec + " 秒";
+    if (sec < 3600) return Math.floor(sec / 60) + " 分钟";
+    if (sec < 86400) return Math.floor(sec / 3600) + " 小时";
+    return Math.floor(sec / 86400) + " 天";
+  }
+
+  function syncAuthBox() {
+    $("authbox").style.opacity = $("auth_enabled").checked ? "1" : ".55";
+  }
+
+  function load() {
+    return api("/state").then(function (res) {
+      if (res && res.app) {
+        state = res;
+        render();
+        decideInitialView();
+      } else {
+        toast((res && res.error) || "无法读取状态", true);
+      }
+    });
+  }
+
+  // --------------------------------------------------------- 保存
+  function collect() {
+    var cfg = Object.assign({}, state ? state.config : {});
+    var mode = checked("mode") || "readonly";
+    cfg.root_path = $("root").value.trim();
+    cfg.mode = mode;
+    cfg.render = checked("render") || "try_index";
+    cfg.hidden = $("hidden").value.trim();
+    cfg.allow_search = $("allow_search").checked;
+    cfg.allow_archive = $("allow_archive").checked;
+    cfg.allow_hash = $("allow_hash").checked;
+    cfg.allow_symlink = $("allow_symlink").checked;
+    cfg.enable_cors = $("enable_cors").checked;
+    // 写能力只由权限档位决定，避免界面上出现"只读但仍能删除"的诡异组合。
+    cfg.allow_upload = (mode === "write");
+    cfg.allow_delete = (mode === "write");
+    cfg.auth_enabled = $("auth_enabled").checked;
+    cfg.auth_user = $("auth_user").value.trim();
+    cfg.auth_password = $("auth_password").value;
+    cfg.auth_readonly = $("auth_readonly").checked;
+    cfg.auth_rules = $("auth_rules").value;
+    return cfg;
+  }
+
+  function save() {
+    $("btn-save").disabled = true;
+    $("savehint").textContent = "保存中…";
+    api("/config", { method: "PUT", body: JSON.stringify(collect()) }).then(function (res) {
+      $("btn-save").disabled = false;
+      if (!res || res.ok === false || res.error) {
+        $("savehint").textContent = "保存失败。";
+        toast((res && (res.error || res.restart_error)) || "保存失败", true);
+        return;
+      }
+      dirty = false;
+      $("savehint").textContent = res.restart_error
+        ? "配置已保存，但重启 dufs 失败：" + res.restart_error
+        : "已保存并生效。";
+      toast(res.restart_error ? "已保存，重启失败" : "已保存并生效", !!res.restart_error);
+      load();
+    });
+  }
+
+  // --------------------------------------------------------- 进程控制
+  function action(name) {
+    var labels = { start: "启动", stop: "停止", restart: "重启" };
+    $("savehint").textContent = labels[name] + "中…";
+    api("/action", { method: "POST", body: JSON.stringify({ action: name }) }).then(function (res) {
+      if (!res || res.ok === false || res.error) {
+        toast((labels[name]) + "失败：" + ((res && res.error) || "未知错误"), true);
+      } else {
+        toast(labels[name] + "成功");
+      }
+      load();
+    });
+  }
+
+  // --------------------------------------------------------- 目录浏览
+  function openBrowse() {
+    $("modal").classList.remove("hidden");
+    browsePath = $("root").value.trim();
+    listDir(browsePath);
+  }
+
+  function listDir(path) {
+    var body = $("browse-body");
+    body.innerHTML = '<div class="entry">读取中…</div>';
+    api("/browse?path=" + encodeURIComponent(path || "")).then(function (res) {
+      body.innerHTML = "";
+      if (!res || res.ok === false) {
+        var err = document.createElement("div");
+        err.className = "entry";
+        err.textContent = (res && res.error) || "读取失败";
+        body.appendChild(err);
+        (res && res.roots || []).forEach(function (r) {
+          body.appendChild(entryRow(r, "根目录", function () { browsePath = r; listDir(r); }));
+        });
+        return;
+      }
+      var L = res.listing;
+      if (!path) {
+        // 起点：列出所有已授权根
+        if (!L.roots.length) {
+          body.innerHTML = '<div class="entry">还没有任何已授权目录。请先到「应用设置 → 授权目录」添加。</div>';
+          return;
+        }
+        L.roots.forEach(function (r) {
+          body.appendChild(entryRow(r, "已授权根目录", function () { browsePath = r; listDir(r); }));
+        });
+        $("browse-path").textContent = "已授权根目录";
+        return;
+      }
+      browsePath = L.path || path;
+      $("browse-path").textContent = browsePath;
+      if (L.parent) {
+        body.appendChild(entryRow("..", "上级目录", function () { listDir(L.parent); }));
+      }
+      var dirs = (L.entries || []).filter(function (e) { return e.dir; });
+      if (!dirs.length) {
+        var empty = document.createElement("div");
+        empty.className = "entry";
+        empty.textContent = "该目录下没有子目录，可直接选择当前目录。";
+        body.appendChild(empty);
+      }
+      dirs.forEach(function (e) {
+        var child = (browsePath === "/" ? "" : browsePath) + "/" + e.name;
+        body.appendChild(entryRow(e.name, "", function () { listDir(child); }));
+      });
+      if (L.warn) toast(L.warn, true);
+    });
+  }
+
+  function entryRow(name, meta, onClick) {
+    var div = document.createElement("div");
+    div.className = "entry";
+    var ico = document.createElement("span");
+    ico.className = "ico";
+    ico.textContent = name === ".." ? "↩" : "📁";
+    var label = document.createElement("span");
+    label.textContent = name;
+    div.appendChild(ico);
+    div.appendChild(label);
+    if (meta) {
+      var m = document.createElement("span");
+      m.className = "meta";
+      m.textContent = meta;
+      div.appendChild(m);
+    }
+    div.addEventListener("click", onClick);
+    return div;
+  }
+
+  // --------------------------------------------------------- 日志
+  function refreshLog() {
+    var kind = checked("logkind") || "access";
+    api("/logs?kind=" + kind + "&lines=200").then(function (res) {
+      var box = $("logbox");
+      if (!res || res.ok === false) {
+        box.textContent = (res && res.error) || "没有日志";
+        return;
+      }
+      box.textContent = res.text || "（空）";
+      box.scrollTop = box.scrollHeight;
+    });
+  }
+
+  // --------------------------------------------------------- 绑定
+  document.addEventListener("DOMContentLoaded", function () {
+    load().then(refreshLog);
+
+    $("openfiles").addEventListener("click", function () {
+      window.open(filesURL, "_blank", "noopener");
+    });
+    $("tab-files").addEventListener("click", function () { switchView("files"); });
+    $("tab-settings").addEventListener("click", function () { switchView("settings"); });
+    $("files-reload").addEventListener("click", function () {
+      $("files-frame").setAttribute("src", filesURL + "?ts=" + Date.now());
+    });
+    switchView("settings", true);
+    $("btn-save").addEventListener("click", save);
+    $("btn-start").addEventListener("click", function () { action("start"); });
+    $("btn-stop").addEventListener("click", function () { action("stop"); });
+    $("btn-restart").addEventListener("click", function () { action("restart"); });
+    $("btn-browse").addEventListener("click", openBrowse);
+    $("btn-browse-cancel").addEventListener("click", function () { $("modal").classList.add("hidden"); });
+    $("btn-browse-ok").addEventListener("click", function () {
+      if (browsePath) {
+        $("root").value = browsePath;
+        markDirty();
+      }
+      $("modal").classList.add("hidden");
+    });
+    $("btn-refresh-log").addEventListener("click", refreshLog);
+    $("auth_enabled").addEventListener("change", function () { syncAuthBox(); markDirty(); });
+
+    ["root", "hidden", "auth_user", "auth_password", "auth_rules"].forEach(function (id) {
+      $(id).addEventListener("input", markDirty);
+    });
+    ["allow_search", "allow_archive", "allow_hash", "allow_symlink", "enable_cors", "auth_readonly"]
+      .forEach(function (id) { $(id).addEventListener("change", markDirty); });
+    document.querySelectorAll('input[name="mode"],input[name="render"]').forEach(function (el) {
+      el.addEventListener("change", markDirty);
+    });
+    document.querySelectorAll('input[name="logkind"]').forEach(function (el) {
+      el.addEventListener("change", refreshLog);
+    });
+
+    window.addEventListener("beforeunload", function (e) {
+      if (dirty) { e.preventDefault(); e.returnValue = ""; }
+    });
+
+    // 只读查看时每 15 秒刷新一次状态，避免用户以为卡住了
+    setInterval(function () { if (!dirty) load(); }, 15000);
+  });
+})();
+</script>
+</body>
+</html>

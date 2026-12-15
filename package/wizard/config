@@ -1,0 +1,27 @@
+[
+  {
+    "stepTitle": "访问权限",
+    "items": [
+      {
+        "type": "select",
+        "field": "wizard_mode",
+        "label": "默认权限",
+        "initValue": "readonly",
+        "options": [
+          {
+            "label": "只读（只能浏览和下载）",
+            "value": "readonly"
+          },
+          {
+            "label": "可写（允许上传和删除）",
+            "value": "write"
+          }
+        ]
+      },
+      {
+        "type": "tips",
+        "helpText": "服务目录、渲染模式、隐藏规则、鉴权等请在「DUFS Plus 设置」页面里配置。这里的权限只是快速切换，留空则保持当前值。"
+      }
+    ]
+  }
+]

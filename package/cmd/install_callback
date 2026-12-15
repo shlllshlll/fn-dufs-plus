@@ -1,0 +1,47 @@
+#!/bin/bash
+# 安装文件落地【后】执行：先校验包内文件，再初始化配置、准备运行目录。
+#
+# 文件级检查（入口脚本、dufs 二进制及其架构）必须放在这里——
+# install_init 阶段 target/ 还是空的。
+set -u
+
+PY_BIN="$(command -v python3 2>/dev/null || echo /usr/bin/python3)"
+ENTRY="${TRIM_APPDEST:-}/server/main.py"
+DUFS_BIN="${TRIM_APPDEST:-}/bin/dufs"
+ETC="${TRIM_PKGETC:-}"
+VAR="${TRIM_PKGVAR:-}"
+HOME_DIR="${TRIM_PKGHOME:-}"
+CFG="$ETC/config.json"
+LOG="$VAR/dufsplus.log"
+
+fail() {
+  echo "$*" >"${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null
+  exit 1
+}
+
+mkdir -p "$ETC" "$VAR" "$HOME_DIR" 2>/dev/null
+
+# ---- 包内文件校验（此阶段文件已就位） ----
+[ -f "$ENTRY" ] || fail "安装失败：应用包缺少 server/main.py（包结构不完整）。"
+[ -f "$DUFS_BIN" ] || fail "安装失败：应用包缺少 bin/dufs（包结构不完整）。"
+
+# 架构是否匹配，直接问二进制自己 —— 比读文件名可靠。
+if ! "$DUFS_BIN" --version >/dev/null 2>&1; then
+  fail "安装失败：dufs 无法在当前设备运行（架构不匹配或文件损坏）。请确认下载的是对应架构（x86 / ARM）的安装包。"
+fi
+
+# ---- 初始化配置 ----
+# 不再从安装向导取服务目录：装的那一刻用户还没配授权目录，填了也验证不了。
+# 目录留空，装完由「DUFS Plus 设置」页面在已授权范围内选择。
+if [ -f "$CFG" ]; then
+  # 已存在配置（覆盖安装 / 修复安装）：只做规范化，绝不清空用户设置。
+  "$PY_BIN" "$ENTRY" --migrate >>"$LOG" 2>&1 \
+    || fail "安装失败：已有配置无法解析，请检查 $CFG。"
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - install_callback kept existing config" >>"$LOG"
+else
+  "$PY_BIN" "$ENTRY" --init-config >>"$LOG" 2>&1 \
+    || fail "安装失败：初始化配置失败，详情见 $LOG。"
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - install_callback created default config (root 待用户选择)" >>"$LOG"
+fi
+
+exit 0

@@ -1,0 +1,14 @@
+# 构建产物
+dist/
+build/
+BINARIES.sha256
+
+# 编辑器/系统
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# 各架构 overlay 里的二进制由 tools/fetch-dufs.sh 与 build.sh 生成，不入库
+overlay-amd64/app/bin/
+overlay-arm64/app/bin/

@@ -1,0 +1,38 @@
+#!/bin/bash
+# 卸载前：先把进程停干净，避免删文件时还有句柄占用。
+set -u
+
+VAR="${TRIM_PKGVAR:-}"
+PID_FILE="$VAR/dufsplus.pid"
+LOG="$VAR/dufsplus.log"
+GATEWAY_SOCK="${TRIM_APPDEST:-}/app.sock"
+FILES_SOCK="${TRIM_APPDEST:-}/files.sock"
+
+mkdir -p "$VAR" 2>/dev/null
+
+log_msg() { echo "$(date '+%Y-%m-%d %H:%M:%S') - $*" >>"$LOG" 2>/dev/null; }
+
+if [ -r "$PID_FILE" ]; then
+  pid="$(head -n 1 "$PID_FILE" | tr -d '[:space:]')"
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    log_msg "uninstall: stopping pid=$pid"
+    kill -TERM "$pid" 2>/dev/null
+    waited=0
+    while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt 30 ]; do
+      sleep 0.5
+      waited=$((waited + 1))
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      kill -KILL "$pid" 2>/dev/null
+      sleep 1
+    fi
+  fi
+fi
+
+rm -f "$PID_FILE" "$GATEWAY_SOCK" "$FILES_SOCK" 2>/dev/null
+
+# 兜底：管理服务被强杀时可能留下 dufs 子进程
+[ -n "${TRIM_APPDEST:-}" ] && pkill -f "${TRIM_APPDEST}/bin/dufs" 2>/dev/null
+
+log_msg "uninstall_init done"
+exit 0

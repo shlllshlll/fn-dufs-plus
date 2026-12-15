@@ -1,0 +1,25 @@
+{
+  "_comment": "本文件是版本与供应链的单一事实来源。升 dufs 只需改 dufs.version 与对应 sha256，然后跑 ./build.sh。",
+  "app": {
+    "major": 1,
+    "minor": 3
+  },
+  "dufs": {
+    "version": "0.47.0",
+    "assets": {
+      "amd64": {
+        "asset": "x86_64-unknown-linux-musl",
+        "sha256": "c715c44b195f6133ca0f47e6fdc8d6015ec64b7fd9ac8e1c578ca23a92206aa4"
+      },
+      "arm64": {
+        "asset": "aarch64-unknown-linux-musl",
+        "sha256": "faf1c961ad47c5d636b14956b6279e1278453517cd5d3c274d21d522b495800a"
+      }
+    }
+  },
+  "state": {
+    "patch": 0,
+    "dufs_shipped": "0.47.0",
+    "fpk_version": "1.3.0"
+  }
+}

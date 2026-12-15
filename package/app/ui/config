@@ -1,0 +1,14 @@
+{
+    ".url": {
+        "dufsplus.main": {
+            "title": "DUFS Plus",
+            "icon": "images/icon_{0}.png",
+            "type": "iframe",
+            "protocol": "",
+            "gatewayPrefix": "/app/dufsplus",
+            "gatewaySocket": "app.sock",
+            "url": "/app/dufsplus/",
+            "allUsers": true
+        }
+    }
+}

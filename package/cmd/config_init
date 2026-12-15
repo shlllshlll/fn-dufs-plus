@@ -1,0 +1,29 @@
+#!/bin/bash
+# 配置向导提交后、写入配置前执行：先把用户输入校验一遍。
+# 界面的校验不是安全边界，这里必须自己再判一次。
+set -u
+
+fail() {
+  echo "$*" >"${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null
+  exit 1
+}
+
+ROOT="${wizard_root_path:-}"
+MODE="${wizard_mode:-}"
+
+if [ -n "$ROOT" ]; then
+  case "$ROOT" in
+    /*) : ;;
+    *) fail "配置未保存：目录必须是绝对路径，例如 /vol1/1000/share。" ;;
+  esac
+  [ -d "$ROOT" ] || fail "配置未保存：目录不存在 —— $ROOT"
+fi
+
+if [ -n "$MODE" ]; then
+  case "$MODE" in
+    readonly|write) : ;;
+    *) fail "配置未保存：未知的权限模式 —— $MODE" ;;
+  esac
+fi
+
+exit 0

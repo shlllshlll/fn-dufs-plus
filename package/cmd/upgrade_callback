@@ -1,0 +1,31 @@
+#!/bin/bash
+# 升级后：补齐新版本新增的配置项，并让运行中的服务重新加载。
+set -u
+
+PY_BIN="$(command -v python3 2>/dev/null || echo /usr/bin/python3)"
+ENTRY="${TRIM_APPDEST:-}/server/main.py"
+VAR="${TRIM_PKGVAR:-}"
+LOG="$VAR/dufsplus.log"
+PID_FILE="$VAR/dufsplus.pid"
+
+mkdir -p "$VAR" 2>/dev/null
+
+# --migrate 会补齐缺省字段并写回，失败不会破坏原文件。
+if [ -f "$ENTRY" ]; then
+  if "$PY_BIN" "$ENTRY" --migrate >>"$LOG" 2>&1; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - upgrade_callback migrated config" >>"$LOG"
+  else
+    echo "升级提示：配置文件无法自动迁移，已保留原文件，请在设置页重新保存一次。" >"${TRIM_TEMP_LOGFILE:-/dev/null}"
+  fi
+fi
+
+# 让正在运行的实例重新读取配置（SIGHUP = 重新加载并重启 dufs）
+if [ -r "$PID_FILE" ]; then
+  pid="$(head -n 1 "$PID_FILE" | tr -d '[:space:]')"
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    kill -HUP "$pid" 2>/dev/null
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - upgrade_callback signaled reload to pid=$pid" >>"$LOG"
+  fi
+fi
+
+exit 0

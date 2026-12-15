@@ -1,0 +1,159 @@
+#!/bin/bash
+# dufsplus 的应用启停入口。飞牛会以 start / stop / status 调用。
+# 这里只负责把管理服务拉起来；dufs 是它的子进程，由它自己监督。
+# 这样只有一个 pid 文件，"应用是否在运行"不会有第二套答案。
+set -u
+
+APP_NAME="dufsplus"
+PY_BIN="$(command -v python3 2>/dev/null || echo /usr/bin/python3)"
+ENTRY="${TRIM_APPDEST:-}/server/main.py"
+PID_FILE="${TRIM_PKGVAR:-/tmp}/dufsplus.pid"
+LOG_FILE="${TRIM_PKGVAR:-/tmp}/dufsplus.log"
+GATEWAY_SOCK="${TRIM_APPDEST:-}/app.sock"
+FILES_SOCK="${TRIM_APPDEST:-}/files.sock"
+TEMP_LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
+
+mkdir -p "${TRIM_PKGVAR:-/tmp}" 2>/dev/null
+
+log_msg() {
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - $*" >>"$LOG_FILE" 2>/dev/null
+}
+
+fail() {
+  # 用户可见的失败原因写进 TRIM_TEMP_LOGFILE，只讲人话，不泄漏口令。
+  echo "$*" >"$TEMP_LOG" 2>/dev/null
+  log_msg "FAILED: $*"
+  exit 1
+}
+
+read_pid() {
+  [ -r "$PID_FILE" ] || return 1
+  head -n 1 "$PID_FILE" 2>/dev/null | tr -d '[:space:]'
+}
+
+# PID 复用会让 kill -0 误判，所以额外核对 /proc 里的 cmdline。
+pid_alive() {
+  local pid="${1:-}"
+  [ -n "$pid" ] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  if [ -r "/proc/$pid/cmdline" ]; then
+    tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q "server/main.py" || return 1
+  fi
+  return 0
+}
+
+is_running() {
+  local pid
+  pid="$(read_pid)" || return 1
+  pid_alive "$pid" || return 1
+  [ -S "$GATEWAY_SOCK" ] || return 1
+  return 0
+}
+
+start_app() {
+  if is_running; then
+    return 0
+  fi
+
+  [ -f "$ENTRY" ] || fail "启动失败：找不到 $ENTRY，应用可能未完整安装，请重新安装。"
+  [ -x "$PY_BIN" ] || fail "启动失败：系统里找不到 python3（$PY_BIN）。本应用依赖飞牛自带的 python3，请检查系统环境。"
+
+  rm -f "$GATEWAY_SOCK" "$FILES_SOCK" "$PID_FILE"
+
+  # 授权目录是环境变量，进程启动后无法再变；落一份到 var/，
+  # 这样 config_callback 改了授权后，运行中的进程也能重新读到。
+  if [ -n "${TRIM_DATA_ACCESSIBLE_PATHS:-}" ]; then
+    printf '%s\n' "$TRIM_DATA_ACCESSIBLE_PATHS" >"${TRIM_PKGVAR:-/tmp}/accessible.paths" 2>/dev/null
+  else
+    rm -f "${TRIM_PKGVAR:-/tmp}/accessible.paths" 2>/dev/null
+  fi
+
+  log_msg "starting $APP_NAME with $PY_BIN"
+  nohup "$PY_BIN" "$ENTRY" >>"$LOG_FILE" 2>&1 &
+  local pid=$!
+  echo "$pid" >"$PID_FILE"
+
+  # 就绪判定：socket 出现 + 进程还活着。不用 sleep 猜时间。
+  local waited=0
+  while [ "$waited" -lt 40 ]; do
+    if ! pid_alive "$pid"; then
+      tail -n 12 "$LOG_FILE" 2>/dev/null >"$TEMP_LOG"
+      rm -f "$PID_FILE"
+      fail "启动失败：$APP_NAME 进程已退出，详情见 $LOG_FILE"
+    fi
+    if [ -S "$GATEWAY_SOCK" ]; then
+      log_msg "ready after $((waited * 500))ms pid=$pid"
+      return 0
+    fi
+    sleep 0.5
+    waited=$((waited + 1))
+  done
+
+  tail -n 15 "$LOG_FILE" 2>/dev/null >"$TEMP_LOG"
+  fail "启动失败：管理服务在 20 秒内没有建立网关 socket，请查看 $LOG_FILE"
+}
+
+kill_dufs_leftovers() {
+  [ -n "${TRIM_APPDEST:-}" ] || return 0
+  pkill -f "${TRIM_APPDEST}/bin/dufs" 2>/dev/null
+  return 0
+}
+
+stop_app() {
+  local pid
+  pid="$(read_pid)" || {
+    rm -f "$GATEWAY_SOCK" "$FILES_SOCK"
+    kill_dufs_leftovers
+    return 0
+  }
+
+  if ! pid_alive "$pid"; then
+    log_msg "stale pid file for pid=$pid, cleaning"
+    rm -f "$PID_FILE" "$GATEWAY_SOCK" "$FILES_SOCK"
+    kill_dufs_leftovers
+    return 0
+  fi
+
+  log_msg "stopping pid=$pid"
+  kill -TERM "$pid" 2>/dev/null
+
+  local waited=0
+  while pid_alive "$pid" && [ "$waited" -lt 30 ]; do
+    sleep 0.5
+    waited=$((waited + 1))
+  done
+
+  if pid_alive "$pid"; then
+    log_msg "SIGKILL pid=$pid"
+    kill -KILL "$pid" 2>/dev/null
+    sleep 1
+  fi
+
+  rm -f "$PID_FILE" "$GATEWAY_SOCK" "$FILES_SOCK"
+  kill_dufs_leftovers
+  log_msg "stopped"
+  return 0
+}
+
+case "${1:-}" in
+  start)
+    start_app
+    ;;
+  stop)
+    stop_app
+    ;;
+  status)
+    if is_running; then
+      exit 0
+    fi
+    exit 3
+    ;;
+  restart)
+    stop_app
+    start_app
+    ;;
+  *)
+    echo "未知操作: ${1:-}" >"$TEMP_LOG"
+    exit 1
+    ;;
+esac

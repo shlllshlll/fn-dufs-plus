@@ -1,0 +1,19 @@
+#!/bin/bash
+# 卸载清理。原则：只动应用自己的配置和日志，
+# 用户通过 dufs 对外提供服务的那些目录一律不碰 —— 那是用户的数据。
+set -u
+
+ETC="${TRIM_PKGETC:-}"
+VAR="${TRIM_PKGVAR:-}"
+LOG="$VAR/dufsplus.log"
+
+if [ "${wizard_remove_data:-false}" = "true" ]; then
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - uninstall: removing app config and logs (user data untouched)" >>"$LOG" 2>/dev/null
+  rm -f "$ETC/config.json" 2>/dev/null
+  rm -f "$VAR/dufs.log" "$VAR/dufs.err.log" 2>/dev/null
+  rm -f "$VAR"/config.json.bak-* 2>/dev/null
+else
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - uninstall: keeping config and logs" >>"$LOG" 2>/dev/null
+fi
+
+exit 0
